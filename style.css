@@ -1,0 +1,117 @@
+import React, { useState } from "react";
+import { createRoot } from "react-dom/client";
+import "./style.css";
+
+const gcd = (a, b) => {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b) [a, b] = [b, a % b];
+  return a || 1;
+};
+
+const frac = (n, d = 1) => {
+  if (d === 0) return null;
+  if (d < 0) { n = -n; d = -d; }
+  const g = gcd(n, d);
+  return { n: n / g, d: d / g };
+};
+
+const add = (a, b) => frac(a.n * b.d + b.n * a.d, a.d * b.d);
+const sub = (a, b) => frac(a.n * b.d - b.n * a.d, a.d * b.d);
+const mul = (a, b) => frac(a.n * b.n, a.d * b.d);
+const div = (a, b) => (b.n === 0 ? null : frac(a.n * b.d, a.d * b.n));
+const power = (a, e) => frac(Math.pow(a.n, e), Math.pow(a.d, e));
+
+const show = (f) => {
+  if (!f) return "計算不可";
+  if (f.d === 1) return String(f.n).replace("-", "−");
+  const sign = f.n < 0 ? "−" : "";
+  return `${sign}${Math.abs(f.n)}/${f.d}`;
+};
+
+const r = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const signed = (min = 1, max = 9) => (Math.random() < 0.5 ? -r(min, max) : r(min, max));
+const nText = (n) => (n < 0 ? `(−${Math.abs(n)})` : `${n}`);
+
+const makeProblem = () => {
+  const type = r(1, 9);
+  const a = signed();
+  const b = signed();
+  const c = signed();
+  const d = signed(1, 6);
+  let text = "";
+  let ans = frac(0);
+
+  if (type === 1) { text = `${nText(a)} + ${nText(b)} × ${nText(c)}`; ans = add(frac(a), mul(frac(b), frac(c))); }
+  if (type === 2) { text = `(${nText(a)} − ${nText(b)}) × ${nText(c)}`; ans = mul(sub(frac(a), frac(b)), frac(c)); }
+  if (type === 3) { text = `{${nText(a)} + ${nText(b)}} ÷ ${nText(d)}`; ans = div(add(frac(a), frac(b)), frac(d)); }
+  if (type === 4) { text = `${nText(a)} − {${nText(b)} × ${nText(c)}}`; ans = sub(frac(a), mul(frac(b), frac(c))); }
+  if (type === 5) { text = `(${nText(a)})² + ${nText(b)}`; ans = add(power(frac(a), 2), frac(b)); }
+  if (type === 6) { text = `{${nText(a)} − ${nText(b)}}² ÷ ${nText(d)}`; ans = div(power(sub(frac(a), frac(b)), 2), frac(d)); }
+  if (type === 7) {
+    const denominator = sub(frac(b), frac(c));
+    if (denominator.n === 0) return makeProblem();
+    text = `${nText(a)} ÷ (${nText(b)} − ${nText(c)})`;
+    ans = div(frac(a), denominator);
+  }
+  if (type === 8) { text = `(${nText(a)} + ${nText(b)}) × {${nText(c)} − ${nText(d)}}`; ans = mul(add(frac(a), frac(b)), sub(frac(c), frac(d))); }
+  if (type === 9) { text = `{${nText(a)} + ${nText(b)} × ${nText(c)}} ÷ ${nText(d)}`; ans = div(add(frac(a), mul(frac(b), frac(c))), frac(d)); }
+
+  return { text, answer: show(ans) };
+};
+
+const makeProblems = () => Array.from({ length: 30 }, makeProblem);
+
+function App() {
+  const [title, setTitle] = useState("正負の数 四則演算プリント");
+  const [showAnswers, setShowAnswers] = useState(false);
+  const [problems, setProblems] = useState(makeProblems);
+
+  const regenerate = () => {
+    setProblems(makeProblems());
+    setShowAnswers(false);
+  };
+
+  return (
+    <div className="app">
+      <div className="panel no-print top">
+        <div>
+          <h1>プリント作成アプリ</h1>
+          <p>正負の四則演算・かっこ・累乗を混ぜて30問作成</p>
+        </div>
+        <div className="buttons">
+          <button className="primary" onClick={regenerate}>問題を作り直す</button>
+          <button onClick={() => setShowAnswers(!showAnswers)}>{showAnswers ? "解答を隠す" : "解答を表示"}</button>
+          <button onClick={() => window.print()}>印刷</button>
+        </div>
+      </div>
+
+      <div className="panel no-print">
+        <label>プリント名</label>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+
+      <div className="worksheet">
+        <div className="worksheetHead">
+          <div>
+            <h2>{title}</h2>
+            <p>正負の数・四則演算・（ ）・｛ ｝・累乗</p>
+          </div>
+          <div className="name">名前：＿＿＿＿＿＿＿＿＿＿</div>
+        </div>
+
+        <div className="grid">
+          {problems.map((p, i) => (
+            <div key={i} className="problem">
+              <div className="formula">{i + 1}.　{p.text}</div>
+              <div className="answerLine"></div>
+              {showAnswers && <div className="answer">答え：{p.answer}</div>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<App />);
